@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Terminal snake game using curses and half-block characters.
+
+Each terminal cell holds two vertically stacked "pixels", drawn with the
+upper/lower half-block characters.  Since a terminal cell is roughly twice as
+tall as it is wide, the pixels come out roughly square.
+
+Controls: arrow keys to move, Esc to quit at any time.
+"""
+
+import argparse
+import collections
+import curses
+import locale
+import os
+import random
+import time
+
+UP = (0, -1)
+DOWN = (0, 1)
+LEFT = (-1, 0)
+RIGHT = (1, 0)
+
+KEYS = {
+    curses.KEY_UP: UP,
+    curses.KEY_DOWN: DOWN,
+    curses.KEY_LEFT: LEFT,
+    curses.KEY_RIGHT: RIGHT,
+}
+
+ESC = 27
+FULL, UPPER, LOWER = "\u2588", "\u2580", "\u2584"
+GLYPHS = {0b01: UPPER, 0b10: LOWER, 0b11: FULL}  # bit0 = top, bit1 = bottom
+
+BORDER_PAIR, SNAKE_PAIR, FRUIT_PAIR, TEXT_PAIR = 1, 2, 3, 4
+
+# Border thickness in terminal cells.  Two columns are as thick as one row
+# (two pixels) because pixels are about as wide as they are tall.
+BORDER_COLS = 2
+BORDER_ROWS = 1
+
+
+def parse_args():
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("-t", "--timestep", type=float, default=60.0,
+                   help="milliseconds per move (default: %(default)s)")
+    p.add_argument("-l", "--length", type=int, default=8,
+                   help="initial snake length in pixels (default: %(default)s)")
+    p.add_argument("-g", "--growth", type=int, default=8,
+                   help="pixels gained per fruit (default: %(default)s)")
+    p.add_argument("-s", "--seed", type=int, default=None,
+                   help="random seed (default: random)")
+    p.add_argument("--snake-color", default="green", choices=sorted(COLORS()),
+                   help="snake color (default: %(default)s)")
+    p.add_argument("--border-color", default="white", choices=sorted(COLORS()),
+                   help="border color (default: %(default)s)")
+    p.add_argument("--fruit-color", default="red", choices=sorted(COLORS()),
+                   help="fruit color (default: %(default)s)")
+    args = p.parse_args()
+    if args.timestep <= 0:
+        p.error("--timestep must be positive")
+    if args.length < 1:
+        p.error("--length must be at least 1")
+    if args.growth < 0:
+        p.error("--growth must be non-negative")
+    return args
+
+
+def COLORS():
+    return {
+        "black": curses.COLOR_BLACK, "red": curses.COLOR_RED,
+        "green": curses.COLOR_GREEN, "yellow": curses.COLOR_YELLOW,
+        "blue": curses.COLOR_BLUE, "magenta": curses.COLOR_MAGENTA,
+        "cyan": curses.COLOR_CYAN, "white": curses.COLOR_WHITE,
+    }
+
+
+class Game:
+    def __init__(self, stdscr, args):
+        self.scr = stdscr
+        self.args = args
+        self.rng = random.Random(args.seed)
+        self.reset()
+
+    # ---- setup -----------------------------------------------------------
+
+    def reset(self):
+        rows, cols = self.scr.getmaxyx()
+        self.rows, self.cols = rows, cols
+        # Pixel coordinates: x in [0, cols), y in [0, 2*rows).
+        self.x_min, self.x_max = BORDER_COLS, cols - BORDER_COLS - 1
+        self.y_min, self.y_max = 2 * BORDER_ROWS, 2 * (rows - BORDER_ROWS) - 1
+        self.too_small = (self.x_max - self.x_min + 1 < self.args.length + 4
+                          or self.y_max - self.y_min + 1 < 6)
+        self.dir = RIGHT
+        self.queue = collections.deque()
+        self.growing = 0
+        self.score = 0
+        self.over = False
+        self.fruit = None
+        if self.too_small:
+            return
+        cy = (self.y_min + self.y_max) // 2
+        head_x = (self.x_min + self.x_max) // 2 + self.args.length // 2
+        # snake[0] is the head, snake[-1] the tail.
+        self.snake = collections.deque(
+            (head_x - i, cy) for i in range(self.args.length))
+        self.occupied = set(self.snake)
+        self.place_fruit()
+
+    def place_fruit(self):
+        """Put the fruit in a random free terminal cell."""
+        free = [(x, r)
+                for x in range(self.x_min, self.x_max + 1)
+                for r in range(self.y_min // 2, self.y_max // 2 + 1)
+                if (x, 2 * r) not in self.occupied
+                and (x, 2 * r + 1) not in self.occupied]
+        self.fruit = self.rng.choice(free) if free else None
+
+    # ---- game logic ------------------------------------------------------
+
+    def turn(self, d):
+        last = self.queue[-1] if self.queue else self.dir
+        if d == last or d == (-last[0], -last[1]):
+            return  # no-op or reversal: ignore
+        if len(self.queue) < 3:
+            self.queue.append(d)
+
+    def step(self):
+        if self.queue:
+            self.dir = self.queue.popleft()
+        hx, hy = self.snake[0]
+        head = (hx + self.dir[0], hy + self.dir[1])
+
+        if not (self.x_min <= head[0] <= self.x_max
+                and self.y_min <= head[1] <= self.y_max):
+            self.over = True
+            return
+
+        # The tail moves out of the way unless the snake is growing.
+        if self.growing > 0:
+            self.growing -= 1
+        else:
+            self.occupied.discard(self.snake.pop())
+        if head in self.occupied:
+            self.over = True
+            return
+        self.snake.appendleft(head)
+        self.occupied.add(head)
+
+        if self.fruit and head[0] == self.fruit[0] \
+                and head[1] // 2 == self.fruit[1]:
+            self.score += 1
+            self.growing += self.args.growth
+            self.place_fruit()
+
+    # ---- drawing ---------------------------------------------------------
+
+    def put(self, y, x, s, attr=0):
+        try:
+            self.scr.addstr(y, x, s, attr)
+        except curses.error:
+            pass  # writing the bottom-right cell raises; harmless
+
+    def draw(self):
+        scr = self.scr
+        scr.erase()
+        if self.too_small:
+            self.put(0, 0, "Terminal too small. Resize, or Esc to quit.")
+            scr.refresh()
+            return
+
+        border = curses.color_pair(BORDER_PAIR)
+        for r in range(self.rows):
+            if r < BORDER_ROWS or r >= self.rows - BORDER_ROWS:
+                self.put(r, 0, FULL * self.cols, border)
+            else:
+                self.put(r, 0, FULL * BORDER_COLS, border)
+                self.put(r, self.cols - BORDER_COLS, FULL * BORDER_COLS,
+                         border)
+
+        if self.fruit:
+            fx, fr = self.fruit
+            self.put(fr, fx, "*", curses.color_pair(FRUIT_PAIR) | curses.A_BOLD)
+
+        cells = collections.defaultdict(int)
+        for x, y in self.snake:
+            cells[(x, y // 2)] |= 1 << (y % 2)
+        snake_attr = curses.color_pair(SNAKE_PAIR)
+        for (x, r), bits in cells.items():
+            self.put(r, x, GLYPHS[bits], snake_attr)
+
+        self.put(0, BORDER_COLS + 1, f" Score: {self.score} ",
+                 curses.color_pair(TEXT_PAIR) | curses.A_REVERSE)
+
+        if self.over:
+            self.draw_game_over()
+        scr.refresh()
+
+    def draw_game_over(self):
+        lines = [
+            "GAME OVER",
+            f"Score: {self.score}",
+            "",
+            "R / Enter / Space: restart",
+            "Q / Esc: exit",
+        ]
+        w = max(map(len, lines)) + 4
+        top = max(0, (self.rows - len(lines) - 2) // 2)
+        left = max(0, (self.cols - w) // 2)
+        attr = curses.color_pair(TEXT_PAIR) | curses.A_REVERSE
+        for i in range(len(lines) + 2):
+            text = "" if i in (0, len(lines) + 1) else lines[i - 1]
+            self.put(top + i, left, text.center(w), attr)
+
+    # ---- main loop -------------------------------------------------------
+
+    def read_key(self, timeout_ms):
+        self.scr.timeout(max(0, int(timeout_ms)))
+        return self.scr.getch()
+
+    def run(self):
+        """Run until the user quits.  Returns when Esc/Q is pressed."""
+        step_s = self.args.timestep / 1000.0
+        while True:
+            self.draw()
+            if self.too_small or self.over:
+                key = self.read_key(-1)  # block until a key arrives
+                if key in (ESC, ord("q"), ord("Q")):
+                    return
+                if key == curses.KEY_RESIZE or (
+                        self.over and key in (ord("r"), ord("R"), ord("\n"),
+                                              ord(" "), curses.KEY_ENTER)):
+                    self.reset()
+                continue
+
+            deadline = time.monotonic() + step_s
+            while (remaining := deadline - time.monotonic()) > 0:
+                key = self.read_key(remaining * 1000)
+                if key == ESC:
+                    return
+                if key == curses.KEY_RESIZE:
+                    self.reset()  # restart with the new dimensions
+                    break
+                if key in KEYS:
+                    self.turn(KEYS[key])
+            else:
+                self.step()
+
+
+def main(stdscr, args):
+    curses.curs_set(0)
+    stdscr.keypad(True)
+    if curses.has_colors():
+        curses.start_color()
+        try:
+            curses.use_default_colors()
+            bg = -1
+        except curses.error:
+            bg = curses.COLOR_BLACK
+        colors = COLORS()
+        curses.init_pair(BORDER_PAIR, colors[args.border_color], bg)
+        curses.init_pair(SNAKE_PAIR, colors[args.snake_color], bg)
+        curses.init_pair(FRUIT_PAIR, colors[args.fruit_color], bg)
+        curses.init_pair(TEXT_PAIR, curses.COLOR_WHITE, bg)
+    Game(stdscr, args).run()
+
+
+if __name__ == "__main__":
+    locale.setlocale(locale.LC_ALL, "")
+    os.environ.setdefault("ESCDELAY", "25")  # make Esc respond promptly
+    curses.wrapper(main, parse_args())
