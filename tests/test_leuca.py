@@ -123,3 +123,10 @@ def test_too_small_terminal():
 def test_bad_arguments(argv):
     with pytest.raises(SystemExit):
         parse_args(argv)
+
+
+def test_fruit_char():
+    assert parse_args([]).fruit_char == "\u25cf"
+    assert parse_args(["--fruit-char", "*"]).fruit_char == "*"
+    with pytest.raises(SystemExit):
+        parse_args(["--fruit-char", "ab"])

@@ -91,6 +91,10 @@ def parse_args(argv=None):
                    default="white",
                    choices=sorted(COLORS()),
                    help="border color (default: %(default)s)")
+    p.add_argument(
+        "--fruit-char",
+        default="\u25cf",
+        help="character used to draw the fruit (default: %(default)s)")
     p.add_argument("--fruit-color",
                    default="yellow",
                    choices=sorted(COLORS()),
@@ -102,6 +106,8 @@ def parse_args(argv=None):
         p.error("--length must be at least 1")
     if not 0 <= args.density <= 100:
         p.error("--density must be between 0 and 100")
+    if len(args.fruit_char) != 1:
+        p.error("--fruit-char must be a single character")
     if args.blink < 0:
         p.error("--blink must be non-negative")
     if args.growth < 0:
@@ -247,7 +253,8 @@ class Game:
         blink = self.args.blink
         if self.fruit and (not blink or self.steps // blink % 2 == 0):
             fx, fr = self.fruit
-            self.put(fr, fx, "█", curses.color_pair(FRUIT_PAIR) | curses.A_BOLD)
+            self.put(fr, fx, self.args.fruit_char,
+                     curses.color_pair(FRUIT_PAIR) | curses.A_BOLD)
 
         # Per-cell pixel bitmasks (bit 0 = top, bit 1 = bottom).
         snake = collections.defaultdict(int)

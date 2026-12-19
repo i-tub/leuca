@@ -10,7 +10,7 @@ square "pixels" rather than tall character cells.
 ██                     ▄                                 ▀██
 ██                                                        ██
 ██                                    ▄                   ██
-██                           █    ▄ ▄▄▄▄▄▄▄▄▄             ██
+██                           ●    ▄ ▄▄▄▄▄▄▄▄▄             ██
 ██                           ▀        ▄     █             ██
 ██             ▄                            █             ██
 ██                                   ▄      █             ██
@@ -59,6 +59,7 @@ usage: leuca [-h] [-t TIMESTEP] [-l LENGTH] [-g GROWTH] [-d DENSITY] [-s SEED]
              [-b STEPS]
              [--snake-color {black,blue,cyan,green,magenta,red,white,yellow}]
              [--border-color {black,blue,cyan,green,magenta,red,white,yellow}]
+             [--fruit-char FRUIT_CHAR]
              [--fruit-color {black,blue,cyan,green,magenta,red,white,yellow}]
 
 Snake for the terminal, with obstacles. Arrow keys steer; Esc quits.
@@ -79,6 +80,8 @@ options:
                         snake color (default: green)
   --border-color {black,blue,cyan,green,magenta,red,white,yellow}
                         border color (default: white)
+  --fruit-char FRUIT_CHAR
+                        character used to draw the fruit (default: ●)
   --fruit-color {black,blue,cyan,green,magenta,red,white,yellow}
                         fruit color (default: yellow)
 ```
