@@ -15,6 +15,8 @@ import os
 import random
 import time
 
+from . import config
+
 UP = (0, -1)
 DOWN = (0, 1)
 LEFT = (-1, 0)
@@ -45,11 +47,47 @@ BORDER_COLS = 2
 BORDER_ROWS = 1
 
 
+def apply_config(p, path, explicit):
+    """Use the config file's values as the parser's defaults."""
+    if not os.path.exists(path):
+        if explicit:
+            p.error(f"{path}: no such config file")
+        return
+    try:
+        values = config.load_config(path)
+    except config.ConfigError as e:
+        p.error(str(e))
+    actions = {
+        a.dest: a for a in p._actions if a.dest not in ("help", "config")
+    }
+    defaults = {}
+    for key, value in values.items():
+        action = actions.get(key.replace("-", "_"))
+        if action is None:
+            p.error(f"{path}: unknown option {key!r}")
+        try:
+            if action.type is not None:
+                value = action.type(str(value))
+        except ValueError:
+            p.error(f"{path}: invalid value for {key!r}: {value!r}")
+        if action.choices and value not in action.choices:
+            p.error(f"{path}: invalid value for {key!r}: {value!r}"
+                    f" (choose from {', '.join(action.choices)})")
+        defaults[action.dest] = value
+    p.set_defaults(**defaults)
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
         prog="leuca",
         description="Snake for the terminal, with obstacles. Arrow keys"
-        " steer; Esc quits.")
+        " steer; Esc quits.",
+        epilog="Defaults for these options can be set in a TOML config file;"
+        " see the README.")
+    p.add_argument("--config",
+                   metavar="FILE",
+                   help="config file with defaults for these options"
+                   f" (default: {config.default_config_path()})")
     p.add_argument("-t",
                    "--timestep",
                    type=float,
@@ -99,6 +137,9 @@ def parse_args(argv=None):
                    default="yellow",
                    choices=sorted(COLORS()),
                    help="fruit color (default: %(default)s)")
+    # Find the config file first, then let it override the defaults above.
+    path = p.parse_known_args(argv)[0].config
+    apply_config(p, path or config.default_config_path(), bool(path))
     args = p.parse_args(argv)
     if args.timestep <= 0:
         p.error("--timestep must be positive")
@@ -134,6 +175,7 @@ class Game:
         self.scr = stdscr
         self.args = args
         self.rng = random.Random(args.seed)
+        self.best = config.load_best()
         self.reset()
 
     # ---- setup -----------------------------------------------------------
@@ -150,6 +192,7 @@ class Game:
         self.queue = collections.deque()
         self.growing = 0
         self.score = 0
+        self.new_best = False
         self.steps = 0
         self.over = False
         self.fruit = None
@@ -196,6 +239,13 @@ class Game:
         if len(self.queue) < 3:
             self.queue.append(d)
 
+    def end_game(self):
+        self.over = True
+        if self.score > self.best:
+            self.best = self.score
+            self.new_best = True
+            config.save_best(self.score)
+
     def step(self):
         self.steps += 1
         if self.queue:
@@ -206,7 +256,7 @@ class Game:
         in_field = (self.x_min <= head[0] <= self.x_max and
                     self.y_min <= head[1] <= self.y_max)
         if not in_field or head in self.obstacles:
-            self.over = True
+            self.end_game()
             return
 
         # The tail moves out of the way unless the snake is growing.
@@ -215,7 +265,7 @@ class Game:
         else:
             self.occupied.discard(self.snake.pop())
         if head in self.occupied:
-            self.over = True
+            self.end_game()
             return
         self.snake.appendleft(head)
         self.occupied.add(head)
@@ -278,7 +328,8 @@ class Game:
                 self.put(cell[1], cell[0], UPPER,
                          curses.color_pair(SNAKE_OVER_OBST_PAIR))
 
-        self.put(0, BORDER_COLS + 1, f" Score: {self.score} ",
+        self.put(0, BORDER_COLS + 1,
+                 f" Score: {self.score}  Best: {max(self.best, self.score)} ",
                  curses.color_pair(TEXT_PAIR) | curses.A_REVERSE)
 
         if self.over:
@@ -289,10 +340,13 @@ class Game:
         lines = [
             "GAME OVER",
             f"Score: {self.score}",
+            f"Personal best: {self.best}",
             "",
             "R / Enter / Space: restart",
             "Q / Esc: exit",
         ]
+        if self.new_best:
+            lines[3:3] = ["*** New personal best! ***"]
         w = max(map(len, lines)) + 4
         top = max(0, (self.rows - len(lines) - 2) // 2)
         left = max(0, (self.cols - w) // 2)

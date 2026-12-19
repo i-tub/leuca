@@ -1,6 +1,6 @@
 import pytest
 
-from leuca import game
+from leuca import config, game
 from leuca.game import DOWN, LEFT, RIGHT, UP, Game, parse_args
 
 
@@ -12,6 +12,13 @@ class FakeScreen:
 
     def getmaxyx(self):
         return self.size
+
+
+@pytest.fixture(autouse=True)
+def isolated_dirs(tmp_path, monkeypatch):
+    """Keep the tests away from the real config and personal best."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
 
 
 def make_game(*argv, rows=24, cols=80):
@@ -130,3 +137,95 @@ def test_fruit_char():
     assert parse_args(["--fruit-char", "*"]).fruit_char == "*"
     with pytest.raises(SystemExit):
         parse_args(["--fruit-char", "ab"])
+
+
+def write_config(text):
+    path = config.default_config_path()
+    path.parent.mkdir(parents=True)
+    path.write_text(text)
+    return path
+
+
+def test_config_sets_defaults_and_flags_override():
+    write_config('''
+        # comment
+        timestep = 80
+        density = 2.5
+        snake-color = "cyan"
+        fruit-char = "*"
+    ''')
+    args = parse_args([])
+    assert args.timestep == 80
+    assert args.density == 2.5
+    assert args.snake_color == "cyan"
+    assert args.fruit_char == "*"
+    assert args.length == 8  # not in the file: built-in default
+    args = parse_args(["--timestep", "30", "--snake-color", "red"])
+    assert args.timestep == 30
+    assert args.snake_color == "red"
+
+
+def test_explicit_config_file(tmp_path):
+    path = tmp_path / "other.toml"
+    path.write_text("length = 5\n")
+    assert parse_args(["--config", str(path)]).length == 5
+
+
+@pytest.mark.parametrize("text", [
+    "bogus = 1\n",
+    "timestep = \"fast\"\n",
+    "snake-color = \"plaid\"\n",
+    "density = 500\n",
+    "this is not toml\n",
+])
+def test_bad_config(text):
+    write_config(text)
+    with pytest.raises(SystemExit):
+        parse_args([])
+
+
+def test_missing_explicit_config_is_an_error(tmp_path):
+    with pytest.raises(SystemExit):
+        parse_args(["--config", str(tmp_path / "nope.toml")])
+
+
+def test_missing_default_config_is_fine():
+    assert parse_args([]).timestep == 60.0
+
+
+def lose(g):
+    g.obstacles.add((g.snake[0][0] + 1, g.snake[0][1]))
+    g.step()
+    assert g.over
+
+
+def test_personal_best_is_saved():
+    assert config.load_best() == 0
+    g = make_game("--density", "0")
+    g.score = 3
+    lose(g)
+    assert g.new_best
+    assert g.best == 3
+    assert config.load_best() == 3
+
+    g.reset()
+    g.score = 2
+    lose(g)
+    assert not g.new_best  # lower than the best
+    assert config.load_best() == 3
+
+    assert make_game().best == 3  # persists across games
+
+
+def test_zero_score_is_not_a_best():
+    g = make_game("--density", "0")
+    lose(g)
+    assert not g.new_best
+    assert not config.best_score_path().exists()
+
+
+def test_corrupt_best_file_is_ignored():
+    path = config.best_score_path()
+    path.parent.mkdir(parents=True)
+    path.write_text("garbage")
+    assert config.load_best() == 0
