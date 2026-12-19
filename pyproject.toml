@@ -1,0 +1,56 @@
+[project]
+    name = "leuca"
+    dynamic = ["version"]
+    description = "A snake game for the terminal, using half-block characters"
+    authors = [
+        { name = "Ivan Tubert-Brohman", email = "ivan.tubert@gmail.com" }
+    ]
+    readme = "README.md"
+    license = "BSD-3-Clause"
+    license-files = ["LICENSE"]
+    requires-python = ">= 3.9"
+    dependencies = []
+    classifiers = [
+        "Development Status :: 4 - Beta",
+        "Environment :: Console :: Curses",
+        "Intended Audience :: End Users/Desktop",
+        "Natural Language :: English",
+        "Operating System :: POSIX",
+        "Programming Language :: Python :: 3",
+        "Topic :: Games/Entertainment :: Arcade",
+    ]
+
+[project.urls]
+    source = "https://github.com/i-tub/leuca"
+
+[project.scripts]
+    leuca = "leuca:main"
+
+[build-system]
+    requires = ["hatchling"]
+    build-backend = "hatchling.build"
+
+[tool.hatch.version]
+    path = "src/leuca/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+    include = [
+        "src",
+        "tests",
+    ]
+
+[tool.hatch.build.targets.wheel]
+    packages = ["src/leuca"]
+
+[tool.pytest.ini_options]
+    testpaths = ["tests"]
+    python_files = "test_*.py"
+    addopts = "--strict-markers"
+
+[dependency-groups]
+    dev = [
+        "pytest>=8.0",
+        "flake8",
+        "mypy",
+        "yapf",
+    ]

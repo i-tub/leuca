@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Terminal snake game using curses and half-block characters.
+"""leuca: a terminal snake game using curses and half-block characters.
 
 Each terminal cell holds two vertically stacked "pixels", drawn with the
 upper/lower half-block characters.  Since a terminal cell is roughly twice as
@@ -46,29 +45,57 @@ BORDER_COLS = 2
 BORDER_ROWS = 1
 
 
-def parse_args():
-    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("-t", "--timestep", type=float, default=60.0,
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(
+        prog="leuca",
+        description="Snake for the terminal, with obstacles. Arrow keys"
+        " steer; Esc quits.")
+    p.add_argument("-t",
+                   "--timestep",
+                   type=float,
+                   default=60.0,
                    help="milliseconds per move (default: %(default)s)")
-    p.add_argument("-l", "--length", type=int, default=8,
+    p.add_argument("-l",
+                   "--length",
+                   type=int,
+                   default=8,
                    help="initial snake length in pixels (default: %(default)s)")
-    p.add_argument("-g", "--growth", type=int, default=8,
+    p.add_argument("-g",
+                   "--growth",
+                   type=int,
+                   default=8,
                    help="pixels gained per fruit (default: %(default)s)")
-    p.add_argument("-d", "--density", type=float, default=1.0,
+    p.add_argument("-d",
+                   "--density",
+                   type=float,
+                   default=1.0,
                    help="obstacle density, as a percent of the playing field's"
                    " pixels (default: %(default)s)")
-    p.add_argument("-s", "--seed", type=int, default=None,
+    p.add_argument("-s",
+                   "--seed",
+                   type=int,
+                   default=None,
                    help="random seed (default: random)")
-    p.add_argument("-b", "--blink", type=int, default=4, metavar="STEPS",
+    p.add_argument("-b",
+                   "--blink",
+                   type=int,
+                   default=4,
+                   metavar="STEPS",
                    help="fruit toggles visibility every STEPS moves; 0 means"
                    " no blinking (default: %(default)s)")
-    p.add_argument("--snake-color", default="green", choices=sorted(COLORS()),
+    p.add_argument("--snake-color",
+                   default="green",
+                   choices=sorted(COLORS()),
                    help="snake color (default: %(default)s)")
-    p.add_argument("--border-color", default="white", choices=sorted(COLORS()),
+    p.add_argument("--border-color",
+                   default="white",
+                   choices=sorted(COLORS()),
                    help="border color (default: %(default)s)")
-    p.add_argument("--fruit-color", default="yellow", choices=sorted(COLORS()),
+    p.add_argument("--fruit-color",
+                   default="yellow",
+                   choices=sorted(COLORS()),
                    help="fruit color (default: %(default)s)")
-    args = p.parse_args()
+    args = p.parse_args(argv)
     if args.timestep <= 0:
         p.error("--timestep must be positive")
     if args.length < 1:
@@ -84,14 +111,19 @@ def parse_args():
 
 def COLORS():
     return {
-        "black": curses.COLOR_BLACK, "red": curses.COLOR_RED,
-        "green": curses.COLOR_GREEN, "yellow": curses.COLOR_YELLOW,
-        "blue": curses.COLOR_BLUE, "magenta": curses.COLOR_MAGENTA,
-        "cyan": curses.COLOR_CYAN, "white": curses.COLOR_WHITE,
+        "black": curses.COLOR_BLACK,
+        "red": curses.COLOR_RED,
+        "green": curses.COLOR_GREEN,
+        "yellow": curses.COLOR_YELLOW,
+        "blue": curses.COLOR_BLUE,
+        "magenta": curses.COLOR_MAGENTA,
+        "cyan": curses.COLOR_CYAN,
+        "white": curses.COLOR_WHITE,
     }
 
 
 class Game:
+
     def __init__(self, stdscr, args):
         self.scr = stdscr
         self.args = args
@@ -106,8 +138,8 @@ class Game:
         # Pixel coordinates: x in [0, cols), y in [0, 2*rows).
         self.x_min, self.x_max = BORDER_COLS, cols - BORDER_COLS - 1
         self.y_min, self.y_max = 2 * BORDER_ROWS, 2 * (rows - BORDER_ROWS) - 1
-        self.too_small = (self.x_max - self.x_min + 1 < self.args.length + 4
-                          or self.y_max - self.y_min + 1 < 6)
+        self.too_small = (self.x_max - self.x_min + 1 < self.args.length + 4 or
+                          self.y_max - self.y_min + 1 < 6)
         self.dir = RIGHT
         self.queue = collections.deque()
         self.growing = 0
@@ -133,8 +165,9 @@ class Game:
             (x, y)
             for x in range(self.x_min, self.x_max + 1)
             for y in range(self.y_min, self.y_max + 1)
-            if not (tail_x - 1 <= x <= head_x + CLEAR_AHEAD
-                    and abs(y - cy) <= 2)]
+            if not (tail_x - 1 <= x <= head_x + CLEAR_AHEAD and abs(y -
+                                                                    cy) <= 2)
+        ]
         area = (self.x_max - self.x_min + 1) * (self.y_max - self.y_min + 1)
         count = min(len(candidates), round(area * self.args.density / 100))
         self.obstacles = set(self.rng.sample(candidates, count))
@@ -144,8 +177,8 @@ class Game:
         free = [(x, r)
                 for x in range(self.x_min, self.x_max + 1)
                 for r in range(self.y_min // 2, self.y_max // 2 + 1)
-                if not {(x, 2 * r), (x, 2 * r + 1)}
-                & (self.occupied | self.obstacles)]
+                if not {(x, 2 * r), (x, 2 * r + 1)} &
+                (self.occupied | self.obstacles)]
         self.fruit = self.rng.choice(free) if free else None
 
     # ---- game logic ------------------------------------------------------
@@ -164,9 +197,9 @@ class Game:
         hx, hy = self.snake[0]
         head = (hx + self.dir[0], hy + self.dir[1])
 
-        if not (self.x_min <= head[0] <= self.x_max
-                and self.y_min <= head[1] <= self.y_max) \
-                or head in self.obstacles:
+        in_field = (self.x_min <= head[0] <= self.x_max and
+                    self.y_min <= head[1] <= self.y_max)
+        if not in_field or head in self.obstacles:
             self.over = True
             return
 
@@ -209,13 +242,12 @@ class Game:
                 self.put(r, 0, FULL * self.cols, border)
             else:
                 self.put(r, 0, FULL * BORDER_COLS, border)
-                self.put(r, self.cols - BORDER_COLS, FULL * BORDER_COLS,
-                         border)
+                self.put(r, self.cols - BORDER_COLS, FULL * BORDER_COLS, border)
 
         blink = self.args.blink
         if self.fruit and (not blink or self.steps // blink % 2 == 0):
             fx, fr = self.fruit
-            self.put(fr, fx, "*", curses.color_pair(FRUIT_PAIR) | curses.A_BOLD)
+            self.put(fr, fx, "█", curses.color_pair(FRUIT_PAIR) | curses.A_BOLD)
 
         # Per-cell pixel bitmasks (bit 0 = top, bit 1 = bottom).
         snake = collections.defaultdict(int)
@@ -297,7 +329,7 @@ class Game:
                 self.step()
 
 
-def main(stdscr, args):
+def run(stdscr, args):
     curses.curs_set(0)
     stdscr.keypad(True)
     if curses.has_colors():
@@ -319,7 +351,12 @@ def main(stdscr, args):
     Game(stdscr, args).run()
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    """Command-line entry point."""
+    args = parse_args(argv)
     locale.setlocale(locale.LC_ALL, "")
     os.environ.setdefault("ESCDELAY", "25")  # make Esc respond promptly
-    curses.wrapper(main, parse_args())
+    try:
+        curses.wrapper(run, args)
+    except KeyboardInterrupt:
+        pass
