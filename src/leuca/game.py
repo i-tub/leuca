@@ -4,7 +4,7 @@ Each terminal cell holds two vertically stacked "pixels", drawn with the
 upper/lower half-block characters.  Since a terminal cell is roughly twice as
 tall as it is wide, the pixels come out roughly square.
 
-Controls: arrow keys to move, Esc to quit at any time.
+Controls: arrow keys to move, P to pause, Esc to quit at any time.
 """
 
 import argparse
@@ -192,6 +192,7 @@ class Game:
         self.queue = collections.deque()
         self.growing = 0
         self.score = 0
+        self.paused = False
         self.new_best = False
         self.steps = 0
         self.over = False
@@ -334,6 +335,8 @@ class Game:
 
         if self.over:
             self.draw_game_over()
+        elif self.paused:
+            self.draw_box(["PAUSED", "", "P / Space: resume", "Esc: exit"])
         scr.refresh()
 
     def draw_game_over(self):
@@ -347,6 +350,10 @@ class Game:
         ]
         if self.new_best:
             lines[3:3] = ["*** New personal best! ***"]
+        self.draw_box(lines)
+
+    def draw_box(self, lines):
+        """Draw a centered message box."""
         w = max(map(len, lines)) + 4
         top = max(0, (self.rows - len(lines) - 2) // 2)
         left = max(0, (self.cols - w) // 2)
@@ -366,11 +373,13 @@ class Game:
         step_s = self.args.timestep / 1000.0
         while True:
             self.draw()
-            if self.too_small or self.over:
+            if self.too_small or self.over or self.paused:
                 key = self.read_key(-1)  # block until a key arrives
                 if key in (ESC, ord("q"), ord("Q")):
                     return
-                if key == curses.KEY_RESIZE or (
+                if self.paused and key in (ord("p"), ord("P"), ord(" ")):
+                    self.paused = False
+                elif key == curses.KEY_RESIZE or (
                         self.over and key in (ord("r"), ord("R"), ord("\n"),
                                               ord(" "), curses.KEY_ENTER)):
                     self.reset()
@@ -383,6 +392,9 @@ class Game:
                     return
                 if key == curses.KEY_RESIZE:
                     self.reset()  # restart with the new dimensions
+                    break
+                if key in (ord("p"), ord("P")):
+                    self.paused = True
                     break
                 if key in KEYS:
                     self.turn(KEYS[key])

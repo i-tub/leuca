@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Press `P` to pause the game.
+
 - Initial version.
 - Config file (`~/.config/leuca/config.toml`) with defaults for the options,
   and `--config` to choose another file.

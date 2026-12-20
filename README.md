@@ -5,31 +5,7 @@ in Python with `curses`. It draws with Unicode upper and lower half-block
 characters, which doubles the vertical resolution, so the snake moves in
 square "pixels" rather than tall character cells.
 
-```
-███ Score: 1 ███████████████████████████████████████████████
-██                     ▄                                 ▀██
-██                                                        ██
-██                                    ▄                   ██
-██                           ●    ▄ ▄▄▄▄▄▄▄▄▄             ██
-██                           ▀        ▄     █             ██
-██             ▄                            █             ██
-██                                   ▄      █             ██
-██       ▄                                  ▀             ██
-██                                                        ██
-██             ▄                                          ██
-██                                                  ▀     ██
-██                           ▄                          ▀ ██
-██                                  ▄  ▀                  ██
-██▀  ▀          ▄                 ▀                       ██
-██                                                        ██
-██                                                        ██
-██          ▀                                             ██
-██                                                        ██
-████████████████████████████████████████████████████████████
-```
-
-(In the real game the snake and the fruit have their own colors; the border
-and the scattered half-block obstacles share one.)
+![Screenshot of leuca: a green snake, a yellow fruit and scattered obstacles on a dark board](https://raw.githubusercontent.com/i-tub/leuca/master/docs/screenshot.png)
 
 ## Install and run
 
@@ -51,6 +27,7 @@ and only on Python older than 3.11.
   body. There are no levels; the game goes on until you lose.
 - Your personal best is remembered between games, shown in the status line and
   on the game-over screen, which congratulates you when you beat it.
+- Press `P` to pause and `P` or Space to resume.
 - After the game ends, press `R`, Enter or Space to play again, or `Q` or
   Esc to exit. Esc quits at any time.
 
@@ -125,6 +102,10 @@ uv run pytest
 uv run flake8 src tests
 uv run yapf -r -d src tests
 ```
+
+The screenshot is rendered from the game's own logic, not captured from a
+terminal; regenerate it with
+`uv run --with pillow python tools/make_screenshot.py`.
 
 ## License
 
