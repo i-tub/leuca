@@ -229,3 +229,27 @@ def test_corrupt_best_file_is_ignored():
     path.parent.mkdir(parents=True)
     path.write_text("garbage")
     assert config.load_best() == 0
+
+
+def test_color_names():
+    assert game.COLOR_NAMES[0] == "black"
+    assert game.COLOR_NAMES[8] == "bright-black"
+    assert game.COLOR_NAMES[15] == "bright-white"
+    assert len(game.COLOR_NAMES) == 16
+    args = parse_args(["--snake-color", "bright-green"])
+    assert args.snake_color == "bright-green"
+    with pytest.raises(SystemExit):
+        parse_args(["--snake-color", "bright-plaid"])
+
+
+def test_color_number_falls_back_with_8_colors(monkeypatch):
+    monkeypatch.setattr(game.curses, "COLORS", 16, raising=False)
+    assert game.color_number("bright-red") == 9
+    monkeypatch.setattr(game.curses, "COLORS", 8, raising=False)
+    assert game.color_number("bright-red") == 1
+    assert game.color_number("red") == 1
+
+
+def test_bright_color_in_config():
+    write_config('fruit-color = "bright-yellow"\n')
+    assert parse_args([]).fruit_color == "bright-yellow"

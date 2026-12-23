@@ -35,18 +35,16 @@ and only on Python older than 3.11.
 
 ```
 usage: leuca [-h] [--config FILE] [-t TIMESTEP] [-l LENGTH] [-g GROWTH]
-             [-d DENSITY] [-s SEED] [-b STEPS]
-             [--snake-color {black,blue,cyan,green,magenta,red,white,yellow}]
-             [--border-color {black,blue,cyan,green,magenta,red,white,yellow}]
-             [--fruit-char FRUIT_CHAR]
-             [--fruit-color {black,blue,cyan,green,magenta,red,white,yellow}]
+             [-d DENSITY] [-s SEED] [-b STEPS] [--snake-color COLOR]
+             [--border-color COLOR] [--fruit-char FRUIT_CHAR]
+             [--fruit-color COLOR]
 
 Snake for the terminal, with obstacles. Arrow keys steer; Esc quits.
 
 options:
   -h, --help            show this help message and exit
   --config FILE         config file with defaults for these options (default:
-                        /home/tubert/.config/leuca/config.toml)
+                        ~/.config/leuca/config.toml)
   -t, --timestep TIMESTEP
                         milliseconds per move (default: 60.0)
   -l, --length LENGTH   initial snake length in pixels (default: 8)
@@ -57,19 +55,21 @@ options:
   -s, --seed SEED       random seed (default: random)
   -b, --blink STEPS     fruit toggles visibility every STEPS moves; 0 means no
                         blinking (default: 4)
-  --snake-color {black,blue,cyan,green,magenta,red,white,yellow}
-                        snake color (default: green)
-  --border-color {black,blue,cyan,green,magenta,red,white,yellow}
-                        border color (default: white)
+  --snake-color COLOR   snake color; see below (default: green)
+  --border-color COLOR  border color and obstacles (default: white)
   --fruit-char FRUIT_CHAR
                         character used to draw the fruit (default: ●)
-  --fruit-color {black,blue,cyan,green,magenta,red,white,yellow}
-                        fruit color (default: yellow)
+  --fruit-color COLOR   fruit color (default: yellow)
 
-Defaults for these options can be set in a TOML config file; see the README.
+Colors are black, red, green, yellow, blue, magenta, cyan and white, or
+bright-<color> for terminal colors 8-15 (for example bright-red). Defaults for
+these options can be set in a TOML config file; see the README.
 ```
 
-Colors may be any of black, red, green, yellow, blue, magenta, cyan or white.
+Colors may be black, red, green, yellow, blue, magenta, cyan or white, or the
+bright variants (terminal colors 8-15): `bright-black`, `bright-red`, and so
+on. On a terminal with only 8 colors, a bright color falls back to the normal
+one.
 
 ## Configuration
 

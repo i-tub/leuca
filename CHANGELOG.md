@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Colors can now be the bright variants (terminal colors 8-15), such as
+  `bright-cyan`.
+
 ## [0.1.0] - 2026-12-19
 
 - Initial version.

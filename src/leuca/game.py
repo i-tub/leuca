@@ -82,8 +82,10 @@ def parse_args(argv=None):
         prog="leuca",
         description="Snake for the terminal, with obstacles. Arrow keys"
         " steer; Esc quits.",
-        epilog="Defaults for these options can be set in a TOML config file;"
-        " see the README.")
+        epilog="Colors are black, red, green, yellow, blue, magenta, cyan and"
+        " white, or bright-<color> for terminal colors 8-15 (for example"
+        " bright-red). Defaults for these options can be set in a TOML config"
+        " file; see the README.")
     p.add_argument("--config",
                    metavar="FILE",
                    help="config file with defaults for these options"
@@ -123,19 +125,22 @@ def parse_args(argv=None):
                    " no blinking (default: %(default)s)")
     p.add_argument("--snake-color",
                    default="green",
-                   choices=sorted(COLORS()),
-                   help="snake color (default: %(default)s)")
+                   choices=COLOR_NAMES,
+                   metavar="COLOR",
+                   help="snake color; see below (default: %(default)s)")
     p.add_argument("--border-color",
                    default="white",
-                   choices=sorted(COLORS()),
-                   help="border color (default: %(default)s)")
+                   choices=COLOR_NAMES,
+                   metavar="COLOR",
+                   help="border color and obstacles (default: %(default)s)")
     p.add_argument(
         "--fruit-char",
         default="\u25cf",
         help="character used to draw the fruit (default: %(default)s)")
     p.add_argument("--fruit-color",
                    default="yellow",
-                   choices=sorted(COLORS()),
+                   choices=COLOR_NAMES,
+                   metavar="COLOR",
                    help="fruit color (default: %(default)s)")
     # Find the config file first, then let it override the defaults above.
     path = p.parse_known_args(argv)[0].config
@@ -156,17 +161,22 @@ def parse_args(argv=None):
     return args
 
 
-def COLORS():
-    return {
-        "black": curses.COLOR_BLACK,
-        "red": curses.COLOR_RED,
-        "green": curses.COLOR_GREEN,
-        "yellow": curses.COLOR_YELLOW,
-        "blue": curses.COLOR_BLUE,
-        "magenta": curses.COLOR_MAGENTA,
-        "cyan": curses.COLOR_CYAN,
-        "white": curses.COLOR_WHITE,
-    }
+BASE_COLORS = ("black", "red", "green", "yellow", "blue", "magenta", "cyan",
+               "white")
+# Terminal colors 0-7, then the bright variants 8-15.
+COLOR_NAMES = BASE_COLORS + tuple("bright-" + c for c in BASE_COLORS)
+
+
+def color_number(name):
+    """Return the terminal color number (0-15) for a color name.
+
+    The bright colors need a terminal with at least 16 colors; on one with
+    only 8, they fall back to the normal color.
+    """
+    n = COLOR_NAMES.index(name)
+    if n >= 8 and curses.COLORS < 16:
+        n -= 8
+    return n
 
 
 class Game:
@@ -412,14 +422,13 @@ def run(stdscr, args):
             bg = -1
         except curses.error:
             bg = curses.COLOR_BLACK
-        colors = COLORS()
-        curses.init_pair(BORDER_PAIR, colors[args.border_color], bg)
-        curses.init_pair(SNAKE_PAIR, colors[args.snake_color], bg)
-        curses.init_pair(OBST_OVER_SNAKE_PAIR, colors[args.border_color],
-                         colors[args.snake_color])
-        curses.init_pair(SNAKE_OVER_OBST_PAIR, colors[args.snake_color],
-                         colors[args.border_color])
-        curses.init_pair(FRUIT_PAIR, colors[args.fruit_color], bg)
+        border = color_number(args.border_color)
+        snake = color_number(args.snake_color)
+        curses.init_pair(BORDER_PAIR, border, bg)
+        curses.init_pair(SNAKE_PAIR, snake, bg)
+        curses.init_pair(OBST_OVER_SNAKE_PAIR, border, snake)
+        curses.init_pair(SNAKE_OVER_OBST_PAIR, snake, border)
+        curses.init_pair(FRUIT_PAIR, color_number(args.fruit_color), bg)
         curses.init_pair(TEXT_PAIR, curses.COLOR_WHITE, bg)
     Game(stdscr, args).run()
 
