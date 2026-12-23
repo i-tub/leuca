@@ -253,3 +253,7 @@ def test_color_number_falls_back_with_8_colors(monkeypatch):
 def test_bright_color_in_config():
     write_config('fruit-color = "bright-yellow"\n')
     assert parse_args([]).fruit_color == "bright-yellow"
+
+
+def test_default_fruit_color_is_bright_red():
+    assert parse_args([]).fruit_color == "bright-red"

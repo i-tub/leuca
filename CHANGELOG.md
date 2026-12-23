@@ -4,6 +4,8 @@
 
 - Colors can now be the bright variants (terminal colors 8-15), such as
   `bright-cyan`.
+- The fruit is now bright red by default (plain red on terminals with fewer
+  than 16 colors).
 
 ## [0.1.0] - 2026-12-19
 

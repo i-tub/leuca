@@ -21,7 +21,7 @@ FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 BACKGROUND = "#1e1e1e"
 BORDER = "#d4d4d4"
 SNAKE = "#3fc13f"
-FRUIT = "#ffd23f"
+FRUIT = "#ff5555"
 TARGET_LENGTH = 64
 BEST = 5
 

@@ -138,7 +138,7 @@ def parse_args(argv=None):
         default="\u25cf",
         help="character used to draw the fruit (default: %(default)s)")
     p.add_argument("--fruit-color",
-                   default="yellow",
+                   default="bright-red",
                    choices=COLOR_NAMES,
                    metavar="COLOR",
                    help="fruit color (default: %(default)s)")

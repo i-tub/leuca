@@ -5,7 +5,7 @@ in Python with `curses`. It draws with Unicode upper and lower half-block
 characters, which doubles the vertical resolution, so the snake moves in
 square "pixels" rather than tall character cells.
 
-![Screenshot of leuca: a green snake, a yellow fruit and scattered obstacles on a dark board](https://raw.githubusercontent.com/i-tub/leuca/master/docs/screenshot.png)
+![Screenshot of leuca: a green snake, a red fruit and scattered obstacles on a dark board](https://raw.githubusercontent.com/i-tub/leuca/master/docs/screenshot.png)
 
 ## Install and run
 
@@ -59,7 +59,7 @@ options:
   --border-color COLOR  border color and obstacles (default: white)
   --fruit-char FRUIT_CHAR
                         character used to draw the fruit (default: ●)
-  --fruit-color COLOR   fruit color (default: yellow)
+  --fruit-color COLOR   fruit color (default: bright-red)
 
 Colors are black, red, green, yellow, blue, magenta, cyan and white, or
 bright-<color> for terminal colors 8-15 (for example bright-red). Defaults for
